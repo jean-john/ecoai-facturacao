@@ -632,6 +632,15 @@ grant execute on function public.guardar_documento(jsonb), public.registar_recib
   public.posso_editar(), public.sou_admin() to authenticated;
 grant usage, select on sequence public.seq_cliente to authenticated;
 
+-- Acesso às tabelas pela API (os projectos novos do Supabase já não o dão automaticamente).
+-- Quem pode ver ou mudar o quê continua a ser decidido pelas regras (RLS) abaixo.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.perfis, public.config, public.clientes, public.artigos,
+  public.documentos, public.documento_linhas, public.numeracao, public.avencas, public.auditoria to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+revoke all on public.perfis, public.config, public.clientes, public.artigos, public.documentos,
+  public.documento_linhas, public.numeracao, public.avencas, public.auditoria from anon;
+
 -- ---------------------------------------------------------------------
 --  Regras de acesso (Row Level Security)
 --  Administrador: tudo · Facturação: clientes, serviços, documentos, recibos, avenças
