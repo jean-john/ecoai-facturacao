@@ -221,6 +221,22 @@ drop trigger if exists ao_criar_utilizador on auth.users;
 create trigger ao_criar_utilizador after insert on auth.users
   for each row execute function public.novo_utilizador();
 
+-- Conta criada antes de correr este script (ou sem perfil por outro motivo): cria-o ao entrar.
+create or replace function public.garantir_perfil() returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare primeiro boolean; u record;
+begin
+  if auth.uid() is null or exists (select 1 from public.perfis where id = auth.uid()) then return; end if;
+  perform pg_advisory_xact_lock(7171);
+  select id, email, raw_user_meta_data into u from auth.users where id = auth.uid();
+  if u.id is null then return; end if;
+  select not exists (select 1 from public.perfis) into primeiro;
+  insert into public.perfis (id, nome, email, papel, activo)
+  values (u.id, coalesce(nullif(u.raw_user_meta_data->>'nome',''), split_part(coalesce(u.email,''),'@',1)), coalesce(u.email,''),
+          case when primeiro then 'Administrador' else 'Facturação' end, primeiro)
+  on conflict (id) do nothing;
+end $$;
+
 -- Nunca se fica sem administrador activo.
 create or replace function public.guardar_admin() returns trigger
 language plpgsql set search_path = public as $$
@@ -612,7 +628,7 @@ revoke execute on function public.auditar(), public.novo_utilizador(), public._n
   from public, anon, authenticated;
 grant execute on function public.guardar_documento(jsonb), public.registar_recibo(uuid,numeric,date,text,text,text),
   public.anular_documento(uuid,text), public.gerar_avencas(date), public.definir_numeracao(text,int,int),
-  public.saldo(uuid), public.hoje(), public.aal_ok(), public.meu_papel(), public.sou_activo(),
+  public.saldo(uuid), public.hoje(), public.garantir_perfil(), public.aal_ok(), public.meu_papel(), public.sou_activo(),
   public.posso_editar(), public.sou_admin() to authenticated;
 grant usage, select on sequence public.seq_cliente to authenticated;
 
@@ -669,6 +685,16 @@ create policy av_editar     on public.avencas for update to authenticated using 
 create policy av_apagar     on public.avencas for delete to authenticated using (public.sou_admin());
 
 create policy aud_ver       on public.auditoria for select to authenticated using (public.sou_admin());
+
+-- Contas que já existiam antes deste script: a mais antiga fica Administrador, as outras por aprovar.
+insert into public.perfis (id, nome, email, papel, activo)
+select u.id, coalesce(nullif(u.raw_user_meta_data->>'nome',''), split_part(coalesce(u.email,''),'@',1)), coalesce(u.email,''),
+       case when not exists (select 1 from public.perfis) and u.id = (select id from auth.users order by created_at limit 1)
+            then 'Administrador' else 'Facturação' end,
+       not exists (select 1 from public.perfis) and u.id = (select id from auth.users order by created_at limit 1)
+from auth.users u
+where not exists (select 1 from public.perfis p where p.id = u.id)
+on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------
 --  Dados iniciais (só na primeira instalação)

@@ -32,7 +32,8 @@ async function verifyMfa(code){const {data:f,error:e1}=await sb.auth.mfa.listFac
 async function enter(user){
  if(await needsMfa())return showAuth('mfa');
  gate('<p class="mut">A abrir o sistema…</p>');
- const {data:p,error}=await sb.from('perfis').select('*').eq('id',user.id).maybeSingle();
+ let {data:p,error}=await sb.from('perfis').select('*').eq('id',user.id).maybeSingle();
+ if(!error&&!p){try{await rpc('garantir_perfil');({data:p,error}=await sb.from('perfis').select('*').eq('id',user.id).maybeSingle())}catch(e){error=e}}
  if(error)return showAuth('entrar',[errMsg(error),1]);
  if(!p||!p.activo){ME=p?fromRow('users',p):null;return showPending(user.email)}
  ME=fromRow('users',p);

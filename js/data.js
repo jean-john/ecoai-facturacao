@@ -35,16 +35,20 @@ async function loadAll(){
  db.cfg={...blankCfg(),...(c&&c.dados||{})};TODAY=iso(new Date());resetIdx();LAST_SYNC=Date.now()}
 let LAST_SYNC=0;
 
-const errMsg=e=>{const m=String(e&&(e.message||e.error_description||e.msg)||e);
+const errMsg=e=>{const m=String(e&&(e.message||e.error_description||e.msg)||e),code=String(e&&e.code||'');
+ if(code==='weak_password'||/weak|easy to guess|pwned|leaked/i.test(m))return'O Supabase recusou esta palavra-passe por ser fraca ou já ter aparecido em fugas de dados. Escolha outra, mais longa e única. ('+m+')';
+ if(code==='same_password'||/different from the old/i.test(m))return'A nova palavra-passe tem de ser diferente da anterior.';
+ if(/should contain at least one character/i.test(m))return'A palavra-passe tem de ter minúsculas, maiúsculas, números e símbolos, conforme as regras definidas no Supabase. ('+m+')';
+ if(/at least (\d+) char/i.test(m))return'A palavra-passe tem de ter pelo menos '+m.match(/at least (\d+)/i)[1]+' caracteres (regra definida no Supabase).';
+ if(/session.*missing|Auth session missing|expired|invalid.*(link|token)|otp_expired/i.test(m))return'O link expirou ou já foi usado. Peça um novo em "Esqueci-me da palavra-passe" e abra-o logo, no mesmo navegador.';
  if(/row-level security|permission denied|42501/i.test(m))return'Sem permissão para esta acção.';
  if(/Failed to fetch|NetworkError|Load failed|network/i.test(m))return'Sem ligação à internet. Tente de novo quando a ligação voltar.';
  if(/foreign key|violates.*restrict/i.test(m))return'Não é possível: existem documentos ligados a este registo. Pode desactivá-lo em vez de o apagar.';
  if(/Invalid login credentials/i.test(m))return'Email ou palavra-passe incorrectos.';
  if(/Email not confirmed/i.test(m))return'Confirme primeiro o seu email (veja a caixa de entrada).';
  if(/already registered|already been registered/i.test(m))return'Já existe uma conta com este email.';
- if(/Password should be|at least \d+ char/i.test(m))return'A palavra-passe é demasiado curta.';
  if(/rate limit|too many/i.test(m))return'Demasiadas tentativas. Espere um pouco e tente de novo.';
- if(/Invalid TOTP|invalid.*code|otp/i.test(m))return'Código de verificação incorrecto ou expirado.';
+ if(/Invalid TOTP|invalid.*code/i.test(m))return'Código de verificação incorrecto ou expirado.';
  if(/clientes_nuit_check/i.test(m))return'O NUIT tem um formato inválido.';
  if(/duplicate key/i.test(m))return'Este registo já existe.';
  return m.replace(/^Error:\s*/,'')};
