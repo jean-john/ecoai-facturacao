@@ -1,0 +1,9 @@
+{
+  "name": "ECOAI Facturação",
+  "short_name": "ECOAI Fact.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f8",
+  "theme_color": "#1C6585",
+  "icons": [{ "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
