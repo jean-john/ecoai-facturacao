@@ -14,7 +14,7 @@ function paper(d){
  if(d.tipo==='CT'||d.tipo==='PF')datas.push(['Válida até',fd(d.vencimento)]);
  if(d.tipo==='FT'||d.tipo==='ND')datas.push(['Vencimento',fd(d.vencimento)]);
  datas.push(['Moeda',M==='MZN'?'Meticais (MZN)':M]);
- if(M!=='MZN')datas.push(['Câmbio','1 '+M+' = '+num(d.cambio,4).replace(/,?0+$/,'')+' MT']);
+ if(M!=='MZN'&&d.comCambio!==false)datas.push(['Câmbio','1 '+M+' = '+num(d.cambio,4).replace(/,?0+$/,'')+' MT']);
  const water=d.estado==='rascunho'?'<div class="p-water">RASCUNHO</div>':d.estado==='anulado'?'<div class="p-water red">ANULADO</div>':'';
  let corpo='';
  if(d.tipo==='RC'){const f=ref||{},pago=d.total,ap=f.id?r2(f.total-f.retencao-sum(refsDe(f.id).filter(r=>(r.tipo==='RC'||r.tipo==='NC')&&emitido(r)&&String(r.emitidoEm)<=String(d.emitidoEm)),r=>r.tipo==='NC'?r.total-r.retencao:r.total)):0;
@@ -32,7 +32,7 @@ function paper(d){
    <tr><td>Total sem IVA</td><td>${mo(d.subtotal-d.descontos)}</td></tr><tr><td>IVA</td><td>${mo(d.iva)}</td></tr>
    <tr class="big"><td>Total${d.tipo==='NC'?' a creditar':''}</td><td>${mo(d.total)}</td></tr>
    ${d.retencao?`<tr><td>Retenção na fonte (${pct(d.retencaoPct)})</td><td>−${mo(d.retencao)}</td></tr><tr class="big"><td>${d.tipo==='NC'?'Valor líquido':'Valor a pagar'}</td><td>${mo(d.total-d.retencao)}</td></tr>`:''}
-   ${M!=='MZN'?`<tr><td>Contravalor em MT</td><td>${mt(emMT(d))}</td></tr>`:''}
+   ${M!=='MZN'&&d.comCambio!==false?`<tr><td>Contravalor em MT</td><td>${mt(emMT(d))}</td></tr>`:''}
   </table></div></div>
   <p class="p-ext"><b>Valor por extenso:</b> ${esc(extenso(d.retencao?d.total-d.retencao:d.total,M))}.</p>`}
  const refs=[];

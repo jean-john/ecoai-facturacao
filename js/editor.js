@@ -12,14 +12,14 @@ const termosDefault=t=>({CT:db.cfg.termosCT,PF:db.cfg.termosPF,FT:db.cfg.termosF
 
 function edInit(R){const key=location.hash;if(ED&&ED._key===key)return;
  if(R.r==='editar'){const d=doc(R.a);if(!d||d.estado!=='rascunho'){ED={_key:key,_erro:'Só se editam rascunhos.'};return}
-  ED={_key:key,id:d.id,tipo:d.tipo,clienteId:d.clienteId,data:d.data<TODAY?TODAY:d.data,vencimento:d.vencimento||'',moeda:d.moeda,cambio:d.cambio,referencia:d.referencia,assunto:d.assunto,notas:d.notas,termos:d.termos,
+  ED={_key:key,id:d.id,tipo:d.tipo,clienteId:d.clienteId,data:d.data<TODAY?TODAY:d.data,vencimento:d.vencimento||'',moeda:d.moeda,cambio:d.cambio,comCambio:d.comCambio!==false,referencia:d.referencia,assunto:d.assunto,notas:d.notas,termos:d.termos,
    origemId:d.origemId||'',docRefId:d.docRefId||'',retencaoPct:d.retencaoPct,metodo:d.metodo||'Transferência bancária',pagamentoRef:d.pagamentoRef,avencaId:d.avencaId||'',linhas:copiaLinhas(d.id)};
   if(!ED.linhas.length)ED.linhas=[novaLinha()];return}
  const t=TIPOS[R.a]&&R.a!=='RC'?R.a:'FT',q=R.q;
- ED={_key:key,tipo:t,clienteId:q.cliente||'',data:TODAY,vencimento:venceDefault(t,TODAY),moeda:'MZN',cambio:1,referencia:'',assunto:'',notas:'',termos:termosDefault(t),
+ ED={_key:key,tipo:t,clienteId:q.cliente||'',data:TODAY,vencimento:venceDefault(t,TODAY),moeda:'MZN',cambio:1,comCambio:true,referencia:'',assunto:'',notas:'',termos:termosDefault(t),
   origemId:'',docRefId:'',retencaoPct:0,metodo:'Transferência bancária',pagamentoRef:'',avencaId:'',linhas:[novaLinha()]};
  const src=doc(q.de||q.copia||q.ref);
- if(src){Object.assign(ED,{clienteId:src.clienteId,moeda:src.moeda,cambio:src.cambio,referencia:src.referencia,assunto:src.assunto,retencaoPct:src.retencaoPct,linhas:copiaLinhas(src.id)});
+ if(src){Object.assign(ED,{clienteId:src.clienteId,moeda:src.moeda,cambio:src.cambio,comCambio:src.comCambio!==false,referencia:src.referencia,assunto:src.assunto,retencaoPct:src.retencaoPct,linhas:copiaLinhas(src.id)});
   if(q.de)ED.origemId=src.id;
   if(q.ref){ED.docRefId=src.id;ED.assunto=(t==='NC'?'Rectificação da ':'Complemento da ')+src.numero;if(t==='ND')ED.linhas=[novaLinha()]}
   if(q.copia)ED.notas=src.notas}
@@ -45,7 +45,7 @@ function totaisHtml(o){const t=calcDoc(o),M=o.moeda||'MZN',mo=x=>money(x,M);
  return`<table class="tots"><tr><td>Total ilíquido</td><td>${mo(t.subtotal)}</td></tr>${t.descontos?`<tr><td>Descontos</td><td>−${mo(t.descontos)}</td></tr>`:''}
  <tr><td>Total sem IVA</td><td>${mo(t.base)}</td></tr><tr><td>IVA</td><td>${mo(t.iva)}</td></tr><tr class="big"><td>Total</td><td>${mo(t.total)}</td></tr>
  ${t.retencao?`<tr><td>Retenção na fonte (${pct(o.retencaoPct)})</td><td>−${mo(t.retencao)}</td></tr><tr class="big"><td>A pagar</td><td>${mo(t.liquido)}</td></tr>`:''}
- ${M!=='MZN'?`<tr><td>Contravalor</td><td>${mt(t.total*(+o.cambio||0))}</td></tr>`:''}</table>`}
+ ${M!=='MZN'&&o.comCambio!==false?`<tr><td>Contravalor</td><td>${mt(t.total*(+o.cambio||0))}</td></tr>`:''}</table>`}
 
 V.novo=V.editar=R=>{edInit(R);if(ED._erro)return head('Editar documento')+`<p class="empty">${ED._erro} <a href="#documentos">Voltar aos documentos</a></p>`;
  const t=ED.tipo,T=TIPOS[t],clis=db.clientes.filter(c=>c.activo||c.id===ED.clienteId).sort((a,b)=>a.nome.localeCompare(b.nome)),orig=doc(ED.origemId),ref=doc(ED.docRefId);
@@ -62,7 +62,8 @@ V.novo=V.editar=R=>{edInit(R);if(ED._erro)return head('Editar documento')+`<p cl
   ${t==='FT'||t==='ND'?`<div><label for="edVen">Vencimento</label><input id="edVen" type="date" data-ef="vencimento" value="${ED.vencimento}" min="${ED.data}"></div>`:''}
   ${t==='ND'?`<div class="w2"><label for="edRef">Factura a que se refere (opcional)</label><select id="edRef" data-ef="docRefId"><option value="">— nenhuma —</option>${refOpts.map(d=>`<option value="${d.id}" ${d.id===ED.docRefId?'selected':''}>${esc(d.numero)} · ${money(d.total,d.moeda)}</option>`).join('')}</select></div>`:''}
   <div><label for="edMoeda">Moeda</label><select id="edMoeda" data-ef="moeda" ${t==='NC'||orig?'disabled':''}>${opt(Object.keys(MOEDAS).map(k=>[k,k==='MZN'?'MZN — Meticais':k]),ED.moeda)}</select></div>
-  ${ED.moeda!=='MZN'?`<div><label for="edCamb">Câmbio (MT por 1 ${ED.moeda})</label><input id="edCamb" type="number" step="0.0001" min="0.0001" data-ef="cambio" value="${ED.cambio}" ${t==='NC'?'disabled':''} required></div>`:''}
+  ${ED.moeda!=='MZN'?`<div><label class="ck"><input type="checkbox" data-ef="comCambio" ${ED.comCambio!==false?'checked':''} ${t==='NC'?'disabled':''}> Mostrar câmbio no documento</label><p class="hint">${ED.comCambio!==false?'O documento mostra o câmbio e o contravalor em MT.':'O documento sai só em '+ED.moeda+', sem câmbio. Os relatórios em MT usam o câmbio de referência das Definições.'}</p></div>`:''}
+  ${ED.moeda!=='MZN'&&ED.comCambio!==false?`<div><label for="edCamb">Câmbio (MT por 1 ${ED.moeda})</label><input id="edCamb" type="number" step="0.0001" min="0.0001" data-ef="cambio" value="${ED.cambio}" ${t==='NC'?'disabled':''} required></div>`:''}
   ${t!=='NC'?`<div><label for="edRet">Retenção na fonte (%)</label><input id="edRet" type="number" step="0.01" min="0" max="100" data-ef="retencaoPct" value="${ED.retencaoPct||0}"><p class="hint">Só se o cliente retém imposto.</p></div>`:''}
   ${t==='FR'?`<div><label for="edMet">Pago por</label><select id="edMet" data-ef="metodo">${opt(METODOS.map(m=>[m,m]),ED.metodo)}</select></div><div><label for="edPRef">Referência do pagamento</label><input id="edPRef" data-ef="pagamentoRef" value="${esc(ED.pagamentoRef)}" placeholder="ID da transacção"></div>`:''}
   <div class="w2"><label for="edAss">Assunto</label><input id="edAss" data-ef="assunto" value="${esc(ED.assunto)}" placeholder="Ex.: Desenvolvimento do site institucional"></div>
@@ -89,10 +90,12 @@ function lineInput(t){const box=t.closest('[data-lines]'),row=t.closest('[data-l
  if(f==='descricao'){t.rows=Math.min(5,Math.max(1,t.value.split('\n').length))}
  edTotals(key);return true}
 function relines(key){const box=document.querySelector(`[data-lines="${key}"]`);if(box)box.innerHTML=lineRows(key);edTotals(key)}
-function edField(t){const f=t.dataset.ef;if(!f||!ED)return false;const numF=['cambio','retencaoPct'];ED[f]=numF.includes(f)?(t.value===''?0:+t.value):t.value;
+function edField(t){const f=t.dataset.ef;if(!f||!ED)return false;const numF=['cambio','retencaoPct'];
+ if(t.type==='checkbox'){ED[f]=t.checked;if(f==='comCambio'){if(!(+ED.cambio>0)||!ED.comCambio)ED.cambio=+((db.cfg.cambios||{})[ED.moeda])||ED.cambio||1;edRefresh()}return true}
+ ED[f]=numF.includes(f)?(t.value===''?0:+t.value):t.value;
  if(f==='moeda'){ED.cambio=ED.moeda==='MZN'?1:(+((db.cfg.cambios||{})[ED.moeda])||1);edRefresh()}
  else if(f==='data'){if(ED.tipo!=='FR'&&ED.tipo!=='NC')ED.vencimento=venceDefault(ED.tipo,ED.data);const v=$('#edVen');if(v){v.value=ED.vencimento;v.min=ED.data}}
- else if(f==='docRefId'&&ED.tipo==='NC'){const r=doc(ED.docRefId);if(r){Object.assign(ED,{clienteId:r.clienteId,moeda:r.moeda,cambio:r.cambio,retencaoPct:r.retencaoPct,linhas:copiaLinhas(r.id),assunto:'Rectificação da '+r.numero})}edRefresh()}
+ else if(f==='docRefId'&&ED.tipo==='NC'){const r=doc(ED.docRefId);if(r){Object.assign(ED,{clienteId:r.clienteId,moeda:r.moeda,cambio:r.cambio,comCambio:r.comCambio!==false,retencaoPct:r.retencaoPct,linhas:copiaLinhas(r.id),assunto:'Rectificação da '+r.numero})}edRefresh()}
  else if(f==='clienteId'&&ED.tipo==='ND'){ED.docRefId='';edRefresh()}
  else edTotals('ed');return true}
 
@@ -102,8 +105,9 @@ async function edSave(emitir){const o=ED;if(!o)return;
  const bad=o.linhas.findIndex(l=>!String(l.descricao).trim()||!(+l.quantidade>0)||!(+l.preco>=0)||l.preco==='');
  if(bad>=0)return toast(`Linha ${bad+1}: preencha a descrição, a quantidade e o preço.`,1);
  const t=calcDoc(o);if(t.total<=0)return toast('O total tem de ser maior que zero.',1);
- if(o.moeda!=='MZN'&&!(+o.cambio>0))return toast('Indique o câmbio.',1);
- const p={id:o.id||null,tipo:o.tipo,cliente_id:o.clienteId,data:o.data,vencimento:o.vencimento||null,moeda:o.moeda,cambio:o.cambio,referencia:o.referencia,assunto:o.assunto,notas:o.notas,termos:o.tipo==='NC'?'':o.termos,
+ if(o.moeda!=='MZN'&&o.comCambio!==false&&!(+o.cambio>0))return toast('Indique o câmbio.',1);
+ if(o.moeda!=='MZN'&&!(+o.cambio>0))o.cambio=+((db.cfg.cambios||{})[o.moeda])||1;
+ const p={id:o.id||null,tipo:o.tipo,cliente_id:o.clienteId,data:o.data,vencimento:o.vencimento||null,moeda:o.moeda,cambio:o.cambio,com_cambio:o.comCambio!==false,referencia:o.referencia,assunto:o.assunto,notas:o.notas,termos:o.tipo==='NC'?'':o.termos,
   origem_id:o.origemId||null,doc_ref_id:o.docRefId||null,retencao_pct:o.retencaoPct||0,metodo:o.metodo,pagamento_ref:o.pagamentoRef,avenca_id:o.avencaId||null,emitir:!!emitir,
   linhas:o.linhas.map(l=>({artigo_id:l.artigoId||null,descricao:String(l.descricao).trim(),unidade:l.unidade||'un',quantidade:+l.quantidade,preco:+l.preco,desconto_pct:+l.descontoPct||0,iva_pct:+l.ivaPct||0,iva_motivo:l.ivaMotivo||''}))};
  const doIt=async()=>{closeModal();const id=await run(async()=>{const id=await rpc('guardar_documento',{p});await refetchDocs([id,o.origemId,o.docRefId]);ED=null;return id});
