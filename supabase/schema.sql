@@ -104,6 +104,9 @@ create table if not exists public.documentos (
   emitido_em       timestamptz,
   unique (tipo, ano, seq)
 );
+-- Mostrar ou não o câmbio e o contravalor em MT no documento impresso (moeda estrangeira)
+alter table public.documentos add column if not exists com_cambio boolean not null default true;
+
 create index if not exists documentos_cliente on public.documentos(cliente_id);
 create index if not exists documentos_ref     on public.documentos(doc_ref_id);
 create index if not exists documentos_data    on public.documentos(data);
@@ -280,11 +283,11 @@ begin
   end if;
   if old.estado = 'emitido' then
     if new.estado not in ('emitido','anulado')
-       or (new.tipo, new.numero, new.ano, new.seq, new.cliente_id, new.cli, new.data, new.vencimento, new.moeda, new.cambio,
+       or (new.tipo, new.numero, new.ano, new.seq, new.cliente_id, new.cli, new.data, new.vencimento, new.moeda, new.cambio, new.com_cambio,
            new.subtotal, new.descontos, new.iva, new.retencao_pct, new.retencao, new.total, new.doc_ref_id, new.origem_id,
            new.metodo, new.pagamento_ref, new.referencia, new.assunto, new.notas, new.termos)
           is distinct from
-          (old.tipo, old.numero, old.ano, old.seq, old.cliente_id, old.cli, old.data, old.vencimento, old.moeda, old.cambio,
+          (old.tipo, old.numero, old.ano, old.seq, old.cliente_id, old.cli, old.data, old.vencimento, old.moeda, old.cambio, old.com_cambio,
            old.subtotal, old.descontos, old.iva, old.retencao_pct, old.retencao, old.total, old.doc_ref_id, old.origem_id,
            old.metodo, old.pagamento_ref, old.referencia, old.assunto, old.notas, old.termos) then
       raise exception 'Documentos emitidos não se alteram. Anule-o ou emita uma nota de crédito.';
@@ -358,7 +361,7 @@ end $$;
 
 -- ---------------------------------------------------------------------
 --  Criar / guardar / emitir documentos (CT, PF, FT, FR, NC, ND)
---  p = { id?, tipo, cliente_id, data, vencimento, moeda, cambio, referencia, assunto,
+--  p = { id?, tipo, cliente_id, data, vencimento, moeda, cambio, com_cambio, referencia, assunto,
 --        notas, termos, origem_id?, doc_ref_id?, retencao_pct, metodo, pagamento_ref,
 --        avenca_id?, emitir: true|false, linhas: [{artigo_id, descricao, unidade,
 --        quantidade, preco, desconto_pct, iva_pct, iva_motivo}] }
@@ -371,6 +374,7 @@ declare
   v_emit  boolean := coalesce((p->>'emitir')::boolean, false);
   v_moeda text := coalesce(nullif(p->>'moeda',''), 'MZN');
   v_camb  numeric := coalesce(nullif(p->>'cambio','')::numeric, 1);
+  v_ccamb boolean := coalesce(nullif(p->>'com_cambio','')::boolean, true);
   v_ret   numeric := coalesce(nullif(p->>'retencao_pct','')::numeric, 0);
   v_cli   uuid := nullif(p->>'cliente_id','')::uuid;
   d public.documentos; o public.documentos; c public.clientes;
@@ -385,9 +389,9 @@ begin
     if o.id is null or o.tipo not in ('FT','FR','ND') or o.estado <> 'emitido' then
       raise exception 'A nota de crédito tem de corrigir uma factura emitida.';
     end if;
-    v_cli := o.cliente_id; v_moeda := o.moeda; v_camb := o.cambio; v_ret := o.retencao_pct;
+    v_cli := o.cliente_id; v_moeda := o.moeda; v_camb := o.cambio; v_ccamb := o.com_cambio; v_ret := o.retencao_pct;
   end if;
-  if v_moeda = 'MZN' then v_camb := 1; end if;
+  if v_moeda = 'MZN' then v_camb := 1; v_ccamb := true; end if;
 
   select * into c from public.clientes where id = v_cli;
   if c.id is null then raise exception 'Escolha o cliente.'; end if;
@@ -410,7 +414,7 @@ begin
                              'email',c.email,'morada',c.morada,'cidade',c.cidade,'pais',c.pais,'tipo',c.tipo),
     data = coalesce(nullif(p->>'data','')::date, public.hoje()),
     vencimento = nullif(p->>'vencimento','')::date,
-    moeda = v_moeda, cambio = v_camb,
+    moeda = v_moeda, cambio = v_camb, com_cambio = v_ccamb,
     referencia = coalesce(p->>'referencia',''), assunto = coalesce(p->>'assunto',''),
     notas = coalesce(p->>'notas',''), termos = coalesce(p->>'termos',''),
     origem_id = nullif(p->>'origem_id','')::uuid,
@@ -507,9 +511,9 @@ begin
          and metodo = p_metodo and lower(pagamento_ref) = lower(trim(p_ref))) then
     raise exception 'Já existe um recibo com a referência % (%).', trim(p_ref), p_metodo;
   end if;
-  insert into public.documentos (tipo, cliente_id, cli, data, moeda, cambio, doc_ref_id, metodo, pagamento_ref, notas,
+  insert into public.documentos (tipo, cliente_id, cli, data, moeda, cambio, com_cambio, doc_ref_id, metodo, pagamento_ref, notas,
                                  subtotal, iva, total, por)
-  values ('RC', f.cliente_id, f.cli, p_data, f.moeda, f.cambio, f.id, p_metodo, trim(coalesce(p_ref,'')), coalesce(p_notas,''),
+  values ('RC', f.cliente_id, f.cli, p_data, f.moeda, f.cambio, f.com_cambio, f.id, p_metodo, trim(coalesce(p_ref,'')), coalesce(p_notas,''),
           round(p_valor,2), 0, round(p_valor,2), auth.uid())
   returning id into v_id;
   perform public._numerar(v_id);
