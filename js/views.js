@@ -111,7 +111,7 @@ V.avencas=()=>{const l=[...db.avencas].sort((a,b)=>(b.activa-a.activa)||a.proxim
 
 /* ---------- relatórios ---------- */
 V.relatorios=()=>{const T=F.relT,y=F.relA||ano(),m=F.relM||TODAY.slice(0,7);
- const anos=[...new Set([ano(),...db.docs.map(d=>d.data.slice(0,4))])].sort().reverse(),meses=[...new Set([TODAY.slice(0,7),...db.docs.map(d=>ym(d.data))])].sort().reverse();
+ const anos=[...new Set([ano(),...db.docs.map(d=>d.data.slice(0,4)),...(db.fmov||[]).map(x=>x.data.slice(0,4))])].sort().reverse(),meses=[...new Set([TODAY.slice(0,7),...db.docs.map(d=>ym(d.data)),...(db.fmov||[]).map(x=>ym(x.data))])].sort().reverse();
  const selA=`<select id="relA" aria-label="Ano">${anos.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select>`,selM=`<select id="relM" aria-label="Mês">${meses.map(k=>`<option value="${k}" ${k===m?'selected':''}>${mlong(k)}</option>`).join('')}</select>`;
  let body='',fil='';const dy=db.docs.filter(d=>d.data.startsWith(y)),dm=db.docs.filter(d=>ym(d.data)===m);
  if(T==='vendas'){fil=selA;const ks=Array.from({length:12},(_,i)=>y+'-'+pad(i+1)),ser=ks.map(k=>{const ds=dy.filter(d=>ym(d.data)===k);return{k,f:sum(ds,factMT),r:sum(ds,recMT),iva:sum(ds,d=>!emitido(d)?0:['FT','FR','ND'].includes(d.tipo)?d.iva*d.cambio:d.tipo==='NC'?-d.iva*d.cambio:0),n:ds.filter(vendas).length}});
@@ -135,12 +135,13 @@ V.relatorios=()=>{const T=F.relT,y=F.relA||ano(),m=F.relM||TODAY.slice(0,7);
   body=`<div class="kpis">${B.map(([l,f],i)=>kpi(l,mt0(sum(ab.filter(f),x=>x.s)),ab.filter(f).length+' facturas',i>=3&&ab.some(f)?'bad':'')).join('')}</div>`+
   tbl([['Factura'],['Cliente'],['Vencimento'],['Atraso','n'],['Em dívida','n'],['']],ab.map(x=>`<tr><td>${docLink(x.d)}</td><td>${esc(cliNome(x.d))}</td><td>${fd(x.d.vencimento)}</td><td class="n ${x.dias>0?'red':''}">${x.dias>0?x.dias+' dias':'—'}</td><td class="n"><b>${money(saldo(x.d),x.d.moeda)}</b></td><td class="n"><a class="lk" href="${waLink(x.d)}" target="_blank" rel="noopener">Lembrar</a></td></tr>`),'Ninguém lhe deve nada. 🎉');
   REL=()=>[['Factura','Cliente','Vencimento','Dias de atraso','Em dívida (MT)'],...ab.map(x=>[x.d.numero,cliNome(x.d),x.d.vencimento,Math.max(0,x.dias),x.s])]}
+ else if((T==='saidas'||T==='caixa')&&typeof relFin==='function'){const x=relFin(T,y,m,selA,selM);body=x.body;fil=x.fil;REL=x.rows}
  else if(T==='recebimentos'){fil=selM;const l=dm.filter(d=>emitido(d)&&(d.tipo==='RC'||d.tipo==='FR')).sort((a,b)=>a.data.localeCompare(b.data));const mp=new Map();l.forEach(d=>mp.set(d.metodo,r2((mp.get(d.metodo)||0)+emMT(d))));const mx=Math.max(1,...mp.values());
   body=card('Por método · '+mlong(m),[...mp].length?[...mp].sort((a,b)=>b[1]-a[1]).map(([k,v])=>hbar(k,v,mx,mt0(v))).join(''):'<p class="empty">Sem recebimentos neste mês.</p>')+
   tbl([['Data'],['Documento'],['Cliente'],['Método'],['Referência'],['Valor (MT)','n']],l.map(d=>`<tr><td>${fd(d.data)}</td><td>${tipoTag(d.tipo)} ${docLink(d)}</td><td>${esc(cliNome(d))}</td><td>${esc(d.metodo)}</td><td class="mut">${esc(d.pagamentoRef)}</td><td class="n">${num(emMT(d))}</td></tr>`),'');
   REL=()=>[['Data','Documento','Cliente','Método','Referência','Valor (MT)'],...l.map(d=>[d.data,d.numero,cliNome(d),d.metodo,d.pagamentoRef,emMT(d)])]}
  return head('Relatórios','Valores em meticais (documentos noutras moedas ao câmbio do documento).',`<button class="btn g" data-act="expRel">Exportar (Excel)</button><button class="btn g" data-act="printRel">Imprimir</button>`)+
- chips('fRel',T,[['vendas','Vendas'],['clientes','Por cliente'],['servicos','Por serviço'],['iva','Mapa do IVA'],['dividas','Dívidas'],['recebimentos','Recebimentos']])+(fil?`<div class="filters">${fil}</div>`:'')+`<div id="relBody">${body}</div>`};
+ chips('fRel',T,[['vendas','Vendas'],['clientes','Por cliente'],['servicos','Por serviço'],['iva','Mapa do IVA'],['dividas','Dívidas'],['recebimentos','Recebimentos'],...(typeof FIN_ON==='function'&&FIN_ON()?[['saidas','Despesas (saídas)'],['caixa','Entradas e saídas']]:[])])+(fil?`<div class="filters">${fil}</div>`:'')+`<div id="relBody">${body}</div>`};
 let REL=()=>[];
 
 /* ---------- utilizadores ---------- */
