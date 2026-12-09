@@ -32,7 +32,7 @@ V.painel=()=>{const m=TODAY.slice(0,7),docsM=db.docs.filter(d=>ym(d.data)===m);
  ${card('Últimos documentos',tbl([['Documento'],['Cliente'],['Valor','n'],['Situação']],ult.map(d=>`<tr><td>${tipoTag(d.tipo)} ${docLink(d)}</td><td>${esc(cliNome(d))}</td><td class="n">${valDoc(d)}</td><td>${pill(sit(d))}</td></tr>`),'Ainda não há documentos. Comece por uma cotação ou uma factura.'),`<a class="lk" href="#documentos">Ver todos</a>`)}</div>`};
 
 /* ---------- lista de documentos ---------- */
-V.documentos=()=>{const q=norm(F.doc),T=F.docT,S=F.docS;
+V.documentos=()=>{if(F.docT==='SAI'&&typeof docSaidas==='function'&&FIN_ON())return docSaidas();const q=norm(F.doc),T=F.docT,S=F.docS;
  let l=db.docs.filter(d=>(T==='todos'||d.tipo===T)&&(!F.docM||ym(d.data)===F.docM));
  const st={todos:()=>true,rascunho:d=>d.estado==='rascunho',aberto:d=>['porpagar','parcial','vencido','pendente'].includes(sit(d).k),vencido:d=>sit(d).k==='vencido'||sit(d).k==='expirado',pago:d=>sit(d).k==='pago'||sit(d).k==='convertido',anulado:d=>d.estado==='anulado'};
  const counts=Object.fromEntries(Object.keys(st).map(k=>[k,l.filter(st[k]).length]));
@@ -42,7 +42,7 @@ V.documentos=()=>{const q=norm(F.doc),T=F.docT,S=F.docS;
  const meses=[...new Set(db.docs.map(d=>ym(d.data)))].sort().reverse();
  const tot=sum(l.filter(d=>d.estado==='emitido'&&d.tipo!=='RC'&&d.tipo!=='CT'&&d.tipo!=='PF'),factMT);
  return head('Documentos',`${l.length} documento${l.length===1?'':'s'}${T!=='CT'&&T!=='PF'&&T!=='RC'&&tot?' · facturação líquida '+mt0(tot):''}`,`<button class="btn g" data-act="expDocs">Exportar</button>`)+
- chips('fTipo',T,[['todos','Todos'],...Object.entries(TIPOS).map(([k,v])=>[k,v.p,db.docs.filter(d=>d.tipo===k).length||''])])+
+ chips('fTipo',T,[['todos','Todos'],...Object.entries(TIPOS).map(([k,v])=>[k,v.p,db.docs.filter(d=>d.tipo===k).length||'']),...(typeof FIN_ON==='function'&&FIN_ON()?[['SAI','Pagamentos (saídas)',db.fmov.filter(m=>m.tipo==='saida'&&m.estado==='activo').length||'']]:[])])+
  `<div class="filters"><input id="qDoc" type="search" placeholder="Procurar por número, cliente, assunto, referência…" value="${esc(F.doc)}">
  <select id="mDoc" aria-label="Mês"><option value="">Todos os meses</option>${meses.map(m=>`<option value="${m}" ${m===F.docM?'selected':''}>${mlong(m)}</option>`).join('')}</select></div>`+
  chips('fSit',S,[['todos','Todas as situações'],['rascunho','Rascunhos',counts.rascunho],['aberto','Em aberto',counts.aberto],['vencido','Vencidas / expiradas',counts.vencido],['pago','Pagas / convertidas',counts.pago],['anulado','Anuladas',counts.anulado]])+

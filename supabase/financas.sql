@@ -1,5 +1,5 @@
 -- =====================================================================
---  ECOAI SOLUTIONS, SU, SA — Módulo FINANÇAS · versão 1
+--  ECOAI SOLUTIONS, SU, SA — Módulo FINANÇAS · versão 2 (comprovativos de pagamento OP)
 --
 --  Contas (banco, caixa, M-Pesa…), entradas e saídas com o documento de suporte,
 --  Comprovativo Interno de Despesa (CID) para o que não tem factura,
@@ -94,6 +94,11 @@ create table if not exists public.fin_movimentos (
 );
 create index if not exists fin_mov_data  on public.fin_movimentos(data);
 create index if not exists fin_mov_conta on public.fin_movimentos(conta_id);
+-- versão 2: Comprovativo de pagamento (OP), emitido pela ECOAI para qualquer saída
+alter table public.fin_movimentos add column if not exists op_numero text unique;
+alter table public.fin_movimentos add column if not exists op_ano int;
+alter table public.fin_movimentos add column if not exists op_seq int;
+alter table public.fin_movimentos add column if not exists op_emitido timestamptz;
 
 -- Linhas de extractos bancários importados (para conciliar com os movimentos)
 create table if not exists public.fin_extracto (
@@ -203,7 +208,7 @@ language plpgsql security definer set search_path = public as $$
 declare a int; n int; ct public.fin_categorias;
 begin
   if tg_op = 'DELETE' then
-    if old.cid_numero is not null then raise exception 'O comprovativo % já tem número: não se apaga, anula-se com o motivo.', old.cid_numero; end if;
+    if coalesce(old.cid_numero, old.op_numero) is not null then raise exception 'O comprovativo % já tem número: não se apaga, anula-se com o motivo.', coalesce(old.cid_numero, old.op_numero); end if;
     if old.documento_id is not null then raise exception 'Este movimento vem de um recibo da facturação. Anule o recibo na facturação.'; end if;
     if old.obrigacao_id is not null or exists (select 1 from public.fin_salarios where movimento_id = old.id) then
       raise exception 'Este movimento é o pagamento de uma obrigação ou de salários: anule-o com o motivo em vez de o apagar.';
@@ -212,6 +217,7 @@ begin
   end if;
 
   if new.data > public.hoje() then raise exception 'A data do movimento não pode ser futura.'; end if;
+  if tg_op = 'INSERT' and coalesce(current_setting('fin.sync', true),'') <> '1' then new.op_numero := null; new.op_ano := null; new.op_seq := null; new.op_emitido := null; end if;
   if new.tipo = 'transferencia' then
     new.categoria_id := null; new.suporte := case when new.suporte = 'proprio' then 'bancario' else new.suporte end;
   else
@@ -234,6 +240,14 @@ begin
        and (new.tipo, new.data, new.valor, new.cambio, new.documento_id, new.entidade, new.doc_numero, new.estado)
            is distinct from (old.tipo, old.data, old.valor, old.cambio, old.documento_id, old.entidade, old.doc_numero, old.estado) then
       raise exception 'Este movimento vem do recibo %. Para o corrigir, anule o recibo na facturação.', old.doc_numero;
+    end if;
+    -- O número do comprovativo de pagamento só é dado pela função fin_emitir_op
+    if new.op_numero is distinct from old.op_numero and coalesce(current_setting('fin.sync', true),'') <> '1' then
+      raise exception 'O número do comprovativo de pagamento não se altera.';
+    end if;
+    if old.op_numero is not null and new.estado = 'activo'
+       and (new.tipo, new.data, new.valor, new.conta_id, new.entidade) is distinct from (old.tipo, old.data, old.valor, old.conta_id, old.entidade) then
+      raise exception 'O comprovativo de pagamento % já foi emitido: data, valor, conta e beneficiário não se alteram. Anule o movimento e registe-o de novo.', old.op_numero;
     end if;
     -- CID emitido: o essencial fica fixo
     if old.cid_numero is not null and new.estado = 'activo'
@@ -527,6 +541,30 @@ begin
   perform set_config('fin.sync', '', true);
   return n;
 end $$;
+
+-- Emitir o Comprovativo de Pagamento (OP) de uma saída: numeração sequencial por ano, sem saltos
+create or replace function public.fin_emitir_op(p_mov uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare m public.fin_movimentos; a int; n int; num text;
+begin
+  if not public.posso_editar() then raise exception 'Sem permissão.'; end if;
+  select * into m from public.fin_movimentos where id = p_mov for update;
+  if m.id is null then raise exception 'Movimento não encontrado.'; end if;
+  if m.op_numero is not null then return m.op_numero; end if;
+  if m.estado <> 'activo' then raise exception 'O movimento está anulado.'; end if;
+  if m.tipo <> 'saida' then raise exception 'O comprovativo de pagamento só existe para saídas.'; end if;
+  if m.conta_id is null then raise exception 'Indique primeiro a conta de onde saiu o dinheiro.'; end if;
+  if length(trim(coalesce(nullif(m.entidade,''), m.cid_nome, ''))) < 2 then raise exception 'Indique primeiro a quem se pagou (fornecedor / beneficiário).'; end if;
+  a := extract(year from m.data)::int;
+  insert into public.numeracao (tipo, ano, ultimo) values ('OP', a, 0) on conflict do nothing;
+  update public.numeracao set ultimo = ultimo + 1 where tipo = 'OP' and ano = a returning ultimo into n;
+  num := 'OP ' || a || '/' || lpad(n::text, 4, '0');
+  perform set_config('fin.sync', '1', true);
+  update public.fin_movimentos set op_numero = num, op_ano = a, op_seq = n, op_emitido = now() where id = p_mov;
+  perform set_config('fin.sync', '', true);
+  return num;
+end $$;
+grant execute on function public.fin_emitir_op(uuid) to authenticated;
 
 -- Movimento que paga um salário? (usado nas regras de acesso: só administradores os vêem)
 create or replace function public.fin_e_salario(p_mov uuid) returns boolean
