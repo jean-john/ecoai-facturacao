@@ -29,3 +29,4 @@
 #print .paper+.paper{break-before:page}
 @media screen and (max-width:860px){.supgrid{grid-template-columns:1fr 1fr}}
 @media screen and (max-width:520px){.supgrid{grid-template-columns:1fr}}
+.sai i.s0{background:var(--grn)}.sai .leg i.s0{background:var(--grn)}
