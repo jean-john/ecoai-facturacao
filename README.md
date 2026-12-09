@@ -107,6 +107,14 @@ Controla **todo o dinheiro da ECOAI**: o que entra, o que sai, em que conta est�
 - **Comprovativo interno (CID)** — quando **não há factura possível** (chapa, mercado informal, trabalho ocasional). O sistema numera-o (`CID 2026/0001`), imprime-o em A4 com a declaração de quem recebeu e as assinaturas. Depois de emitido não se altera; anula-se com motivo. Prova o pagamento, mas **não é factura**: não dá IVA e a AT pode não aceitar o custo — por isso o sistema mostra a percentagem de despesas só com CID.
 - **Falta o documento** — fica na lista de pendentes até se juntar o papel.
 
+### Documentos das saídas (Documentos → Pagamentos)
+A factura de uma compra é sempre emitida **pelo fornecedor**; a ECOAI guarda-a em anexo. O que a ECOAI emite para as suas saídas:
+- **Comprovativo de pagamento (OP 2026/0001…)** — para qualquer pagamento: quem recebeu, NUIT, conta, valor por extenso, documento de suporte e assinaturas. Numeração sem saltos; depois de emitido, data, valor, conta e beneficiário não se alteram.
+- **Comprovativo interno (CID)** — quando o vendedor não passa factura.
+- **Recibo de vencimento (RV)** — nos salários, para o trabalhador assinar.
+
+Para o OP é preciso correr de novo o `supabase/financas.sql` (versão 2).
+
 ### Ligações automáticas
 - Cada **recibo (RC)** e **factura-recibo (FR)** emitido entra sozinho como entrada na conta do método de pagamento (Transferência → FNB, M-Pesa → M-Pesa, Numerário → Caixa…). Se o documento for anulado, a entrada também é.
 - Ao importar um extracto, as linhas repetidas são ignoradas e as que correspondem a movimentos já registados ligam-se sozinhas. Uma entrada no banco com o valor de uma factura em aberto sugere logo “Pagamento da FT …”. Comissões e selos registam-se todos de uma vez.

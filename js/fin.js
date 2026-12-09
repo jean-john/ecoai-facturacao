@@ -9,7 +9,7 @@
 Object.assign(TB,{
  fcontas:['fin_contas',['saldoInicial'],['criado',true]],
  fcats:['fin_categorias',['ordem'],['ordem',true]],
- fmov:['fin_movimentos',['valor','valorDestino','cambio','iva','cidAno','cidSeq'],['data',true]],
+ fmov:['fin_movimentos',['valor','valorDestino','cambio','iva','cidAno','cidSeq','opAno','opSeq'],['data',true]],
  fext:['fin_extracto',['valor','saldo'],['data',true]],
  fobr:['fin_obrigacoes',['ano','valorPrevisto','valorPago'],['prazo',true]],
  fpes:['fin_pessoal',['salarioBase','subsidios'],['nome',true]],
@@ -163,9 +163,9 @@ function movForm(id,pre){const m=id?db.fmov.find(x=>x.id===id):{tipo:'saida',dat
  <div class="w2"><label for="fmf">Anexar fotografia / PDF ${m.suporte==='interno'?'(o CID assinado)':'(factura, recibo, comprovativo)'}</label><input id="fmf" type="file" accept="image/*,application/pdf" multiple ${dis()}>${anexos?`<ul class="hist" style="margin-top:8px">${anexos}</ul>`:''}</div>
  <div class="w2"><label for="fmo">Notas</label><textarea id="fmo" name="notas" rows="2" ${dis()}>${esc(m.notas||'')}</textarea></div>
  <div class="w acts">${ro?'':`<button class="btn">${id?'Guardar':'Registar'}</button>`}<button type="button" class="btn g" data-act="close">Voltar</button>
-  ${id&&m.cidNumero?`<button type="button" class="btn g" data-act="cidPrint" data-id="${m.id}">Imprimir CID</button>`:''}
+  ${id&&m.cidNumero?`<button type="button" class="btn g" data-act="cidPrint" data-id="${m.id}">Imprimir CID</button>`:''}${id&&m.tipo==='saida'&&m.estado==='activo'?`<button type="button" class="btn g" data-act="opEmitir" data-id="${m.id}">${m.opNumero?'Comprovativo '+esc(m.opNumero):'Emitir comprovativo de pagamento'}</button>`:''}${id&&salDeMov(m.id)?`<button type="button" class="btn g" data-act="rvPrint" data-id="${m.id}">Recibo de vencimento</button>`:''}
   ${id&&can('admin')&&m.estado==='activo'&&!lockDoc?`<button type="button" class="btn g d push" data-act="fmAnular" data-id="${m.id}">Anular</button>`:''}
-  ${id&&can('admin')&&m.estado==='activo'&&!lockDoc&&!lockCid&&!m.obrigacaoId?`<button type="button" class="btn g d" data-act="fmDel" data-id="${m.id}">Apagar</button>`:''}</div>
+  ${id&&can('admin')&&m.estado==='activo'&&!lockDoc&&!lockCid&&!m.obrigacaoId&&!m.opNumero&&!salDeMov(m.id)?`<button type="button" class="btn g d" data-act="fmDel" data-id="${m.id}">Apagar</button>`:''}</div>
  ${id?`<p class="hint w">Registado em ${fdt(m.criado)} por ${esc(userName(m.por))}.</p>`:''}</form>`,true);
  supShow()}
 function supShow(){const r=md.querySelector('input[name=suporte]:checked'),v=r?r.value:'';md.querySelectorAll('.sup').forEach(l=>l.classList.toggle('on',!!l.querySelector('input:checked')));
@@ -325,12 +325,12 @@ function salPagarForm(){const mes=F.fsM||TODAY.slice(0,7);
  <p class="hint w">Cria uma saída por pessoa com o valor líquido. Imprima os recibos de vencimento e peça a assinatura de cada trabalhador.</p>
  <div class="w acts"><button class="btn">Pagar</button><button type="button" class="btn g" data-act="close">Voltar</button></div></form>`)}
 FORMS.fspag=v=>{closeModal();run(async()=>{const n=await rpc('fin_pagar_salarios',{p_mes:v.mes,p_conta:v.conta,p_data:v.data});await Promise.all([refetchTable('fsal'),refetchTable('fmov')]);toast(n+' pagamento'+(n===1?'':'s')+' registado'+(n===1?'':'s')+'.');return n})};
-function recibosVencimento(mes){const f=folha(mes);if(!f.length)return toast('Não há folha neste mês.',1);
- printHtml(f.map(s=>{const p=db.fpes.find(x=>x.id===s.pessoaId)||{};return`<article class="paper"><header class="p-head"><div class="p-logo">${LOGO()}${empresaHtml()}</div><div class="p-tit"><h3>Recibo de vencimento</h3><div class="p-num">${mlong(mes)}</div></div></header>
+function recibosVencimento(mes,lista){const f=lista||folha(mes);if(!f.length)return toast('Não há folha neste mês.',1);
+ printHtml(f.map(s=>{const p=db.fpes.find(x=>x.id===s.pessoaId)||{};return`<article class="paper"><header class="p-head"><div class="p-logo">${LOGO()}${empresaHtml()}</div><div class="p-tit"><h3>Recibo de vencimento</h3><div class="p-num">${mlong(s.mes)}</div></div></header>
  <section class="p-cli"><div><h4>Trabalhador</h4><b>${esc(p.nome||'')}</b>${p.cargo?`<span>${esc(p.cargo)}</span>`:''}${p.bi?`<span>BI ${esc(p.bi)}</span>`:''}</div><div><h4>Identificação</h4><span>NUIT ${esc(p.nuit||'—')}</span><span>INSS ${esc(p.inssNumero||'—')}</span></div></section>
  <table class="p-lin"><thead><tr><th>Descrição</th><th class="n">Abonos</th><th class="n">Descontos</th></tr></thead><tbody><tr><td>Remuneração</td><td class="n">${num(s.bruto)}</td><td></td></tr><tr><td>INSS (3 %)</td><td></td><td class="n">${num(s.inssTrab)}</td></tr><tr><td>IRPS</td><td></td><td class="n">${num(s.irps)}</td></tr>${s.outrosDesc?`<tr><td>Outros descontos</td><td></td><td class="n">${num(s.outrosDesc)}</td></tr>`:''}</tbody></table>
  <div class="paper-tot p-tot"><table><tr class="big"><td>Líquido a receber</td><td>${mt(s.liquido)}</td></tr></table></div><p class="p-ext"><b>Por extenso:</b> ${esc(extenso(s.liquido))}.</p>
- <div class="p-ass"><div><span></span>O trabalhador</div><div><span></span>Pela ${esc(db.cfg.nome)}</div></div><footer class="p-foot"><span>Contribuição da entidade empregadora para o INSS (4 %): ${mt(s.inssEmp)}</span><span>${mlong(mes)}</span></footer></article>`}).join(''),'Recibos '+mes)}
+ <div class="p-ass"><div><span></span>O trabalhador</div><div><span></span>Pela ${esc(db.cfg.nome)}</div></div><footer class="p-foot"><span>Contribuição da entidade empregadora para o INSS (4 %): ${mt(s.inssEmp)}</span><span>${mlong(s.mes)}</span></footer></article>`}).join(''),'Recibos '+mes)}
 
 /* ---------- regularização ---------- */
 FV.regularizar=()=>{const l=[...db.ftar].sort((a,b)=>a.ordem-b.ordem),g=[...new Set(l.map(t=>t.grupo))],feitos=l.filter(t=>t.feito).length,fc=finCfg();
@@ -507,3 +507,43 @@ function relFin(T,y,m,selA,selM){const act=db.fmov.filter(mAct);
   tbl([['Mês'],['Entradas','n'],['Saídas','n'],['Diferença','n'],['Acumulado no ano','n']],ser.map(s=>`<tr><td>${mlong(s.k)}</td><td class="n">${s.e?mt(s.e):''}</td><td class="n">${s.s?mt(s.s):''}</td><td class="n ${s.e-s.s<0?'red':''}">${s.e||s.s?mt(s.e-s.s):''}</td><td class="n">${mt(s.ac)}</td></tr>`).concat([`<tr class="tot"><td>Total</td><td class="n">${mt(te)}</td><td class="n">${mt(ts)}</td><td class="n">${mt(te-ts)}</td><td></td></tr>`]))+
   `<p class="hint">Dinheiro que entrou e saiu das contas (recibos, despesas, salários, impostos). As transferências entre contas da ECOAI não contam.</p>`;
  return{body,fil:selA,rows:()=>[['Mês','Entradas (MT)','Saídas (MT)','Diferença','Acumulado'],...ser.map(s=>[s.k,s.e,s.s,s.e-s.s,s.ac])]}}
+
+/* ---------- Comprovativo de pagamento (OP): documento da ECOAI para qualquer saída ---------- */
+const salDeMov=id=>db.fsal.find(x=>x.movimentoId===id);
+function opPaper(m){const c=fcat(m.categoriaId),cc=fconta(m.contaId),mo=cc?cc.moeda:'MZN',an=m.estado==='anulado',sal=salDeMov(m.id),o=m.obrigacaoId&&db.fobr.find(x=>x.id===m.obrigacaoId);
+ const benef=m.entidade||m.cidNome||'',sup=m.cidNumero?'Comprovativo interno '+m.cidNumero:sal?'Recibo de vencimento de '+mlong(sal.mes):o?(o.guia?'Guia '+o.guia:'Guia de pagamento')+' · '+o.nome+' ('+perLab(o)+')':m.suporte==='fiscal'?('Factura / recibo do fornecedor'+(m.docNumero?' n.º '+m.docNumero:'')+(m.docData?' de '+fd(m.docData):'')):m.suporte==='bancario'?'Extracto / comprovativo bancário':m.suporte==='proprio'?'Documento da ECOAI':'Documento do fornecedor em falta';
+ return`<article class="paper">${an?'<div class="p-water red">ANULADO</div>':''}<header class="p-head"><div class="p-logo">${LOGO()}${empresaHtml()}</div>
+ <div class="p-tit"><h3>Comprovativo de pagamento</h3><div class="p-num">${esc(m.opNumero||'')}</div><dl><dt>Data do pagamento</dt><dd>${fd(m.data)}</dd><dt>Pago por</dt><dd>${esc(cc?cc.nome:'—')}</dd></dl></div></header>
+ <section class="p-cli"><div><h4>Pago a</h4><b>${esc(benef)}</b>${m.entidadeNuit?`<span>NUIT ${esc(m.entidadeNuit)}</span>`:''}${m.cidBi?`<span>BI ${esc(m.cidBi)}</span>`:''}</div>
+ <div><h4>Documento de suporte</h4><span>${esc(sup)}</span>${c?`<h4>Natureza da despesa</h4><span>${esc(c.nome)}</span>`:''}</div></section>
+ <table class="p-lin"><thead><tr><th>Descrição</th><th class="n">Valor</th></tr></thead><tbody><tr><td><b>${esc(m.descricao||c&&c.nome||'')}</b>${m.notas?`<div class="p-sub">${nl2br(m.notas)}</div>`:''}</td><td class="n"><b>${money(m.valor,mo)}</b></td></tr></tbody></table>
+ <div class="p-tot"><table>${m.iva?`<tr><td>dos quais IVA</td><td>${money(m.iva,mo)}</td></tr>`:''}<tr class="big"><td>Total pago</td><td>${money(m.valor,mo)}</td></tr></table></div>
+ <p class="p-ext"><b>Valor por extenso:</b> ${esc(extenso(m.valor,mo))}.</p>
+ <p class="p-rc">A <b>${esc(db.cfg.nome)}</b> pagou a <b>${esc(benef)}</b> a quantia de <b>${money(m.valor,mo)}</b> (${esc(extenso(m.valor,mo).toLowerCase())}), por ${esc(cc?(cc.tipo==='Caixa'?'numerário (caixa)':cc.tipo==='Carteira móvel'?cc.nome:'transferência/débito na conta '+cc.nome):'—')}, referente ao descrito acima.</p>
+ <div class="p-ass" style="margin-top:16mm"><div><span></span>Autorizou (administrador)</div><div><span></span>Pagou</div></div>
+ <div class="p-ass" style="margin-top:14mm"><div><span></span>Recebi (beneficiário${m.entidade&&!m.cidNome?' — quando pago em mão':''})</div><div><span></span>Data</div></div>
+ ${an?`<p class="p-notas red"><b>Anulado</b> em ${fdt(m.anuladoEm)}: ${esc(m.motivoAnulacao)}</p>`:''}
+ <footer class="p-foot"><span>Documento interno de pagamento. Não substitui a factura do fornecedor; guarde-a em anexo.</span><span>${esc(m.opNumero||'')}</span></footer></article>`}
+Object.assign(ACT,{
+ opEmitir:id=>{const m=db.fmov.find(x=>x.id===id);if(!m)return;if(m.opNumero)return printHtml(opPaper(m),m.opNumero.replace('/','-'));
+  run(async()=>{try{await rpc('fin_emitir_op',{p_mov:id})}catch(e){if(/fin_emitir_op|op_numero/.test(String(e.message))&&/does not exist|Could not find|schema cache/i.test(String(e.message)))throw new Error('Falta actualizar a base de dados: corra de novo o ficheiro supabase/financas.sql no Supabase.');throw e}const {data,error}=await sb.from('fin_movimentos').select('*').eq('id',id).single();if(error)throw error;const r=fromRow('fmov',data);upsertLocal('fmov',r);closeModal();setTimeout(()=>printHtml(opPaper(r),r.opNumero.replace('/','-')),100);return r}).then(r=>{if(r&&r.opNumero)toast('Comprovativo '+r.opNumero+' emitido.')})},
+ rvPrint:id=>{const s=salDeMov(id);if(s)recibosVencimento(s.mes,[s])},
+ rvMes:mes=>recibosVencimento(mes)});
+
+/* ---------- Documentos → Pagamentos (saídas) ---------- */
+function docSaidas(){const q=norm(F.doc);
+ let l=db.fmov.filter(m=>m.tipo==='saida'&&(!F.docM||ym(m.data)===F.docM));
+ if(q)l=l.filter(m=>norm([m.opNumero,m.cidNumero,m.entidade,m.cidNome,m.descricao,m.docNumero,m.entidadeNuit,(fcat(m.categoriaId)||{}).nome].join(' ')).includes(q));
+ l.sort((a,b)=>b.data.localeCompare(a.data)||String(b.criado).localeCompare(String(a.criado)));
+ const meses=[...new Set(db.fmov.filter(m=>m.tipo==='saida').map(m=>ym(m.data)))].sort().reverse(),tot=sum(l.filter(mAct),movMT);
+ const docOf=m=>{const s=salDeMov(m.id);return[m.opNumero?`<b>${esc(m.opNumero)}</b>`:'',m.cidNumero?`<b>${esc(m.cidNumero)}</b>`:'',s?`<span class="tt">RV</span>${mlong(s.mes)}`:''].filter(Boolean).join('<br>')||'<span class="mut">—</span>'};
+ return head('Documentos',`${l.length} pagamento${l.length===1?'':'s'} · ${mt0(tot)}`,(can()?`<button class="btn" data-act="fmNovo" data-id="saida">+ Registar pagamento</button>`:'')+`<button class="btn g" data-act="fmExp">Exportar</button>`)+
+ chips('fTipo','SAI',[['todos','Todos'],...Object.entries(TIPOS).map(([k,v])=>[k,v.p,db.docs.filter(d=>d.tipo===k).length||'']),['SAI','Pagamentos (saídas)',db.fmov.filter(m=>m.tipo==='saida'&&mAct(m)).length||'']])+
+ `<div class="filters"><input id="qDoc" type="search" placeholder="Procurar por n.º, beneficiário, descrição, factura do fornecedor…" value="${esc(F.doc)}">
+ <select id="mDoc" aria-label="Mês"><option value="">Todos os meses</option>${meses.map(k=>`<option value="${k}" ${k===F.docM?'selected':''}>${mlong(k)}</option>`).join('')}</select></div>`+
+ `<div class="note soft"><span>Para cada saída a ECOAI pode emitir: <b>Comprovativo de pagamento (OP)</b> para qualquer pagamento; <b>Comprovativo interno (CID)</b> quando o vendedor não passa factura; <b>Recibo de vencimento (RV)</b> nos salários. A factura é sempre do fornecedor: fotografe-a e anexe-a ao movimento.</span></div>`+
+ tbl([['Data'],['Documento ECOAI'],['Pago a'],['Descrição'],['Documento do fornecedor'],['Valor','n'],['']],l.slice(0,400).map(m=>{const s=salDeMov(m.id),cc=fconta(m.contaId);
+  return`<tr class="${m.estado==='anulado'?'off':''}"><td>${fd(m.data)}</td><td>${docOf(m)}</td><td><b>${esc(m.entidade||m.cidNome||'—')}</b>${m.entidadeNuit?`<div class="mut sm">NUIT ${esc(m.entidadeNuit)}</div>`:''}</td><td>${esc(m.descricao)}<div class="mut sm">${esc((fcat(m.categoriaId)||{}).nome||'')}</div></td>
+  <td>${m.estado==='anulado'?'<span class="tag red">Anulado</span>':supTag(m)}${m.docNumero&&!m.cidNumero?`<div class="mut sm">${esc(m.docNumero)}</div>`:''}${m.anexos&&m.anexos.length?`<div class="sm">📎 ${m.anexos.length}</div>`:''}</td><td class="n"><b>${money(m.valor,cc?cc.moeda:'MZN')}</b></td>
+  <td class="n"><div class="acts" style="justify-content:flex-end">${m.estado==='activo'?`<button class="btn sm ${m.opNumero?'g':''}" data-act="opEmitir" data-id="${m.id}">${m.opNumero?'Imprimir OP':'Emitir OP'}</button>`:''}${m.cidNumero?`<button class="btn g sm" data-act="cidPrint" data-id="${m.id}">CID</button>`:''}${s?`<button class="btn g sm" data-act="rvPrint" data-id="${m.id}">Recibo</button>`:''}<button class="btn g sm" data-act="fmVer" data-id="${m.id}">Abrir</button></div></td></tr>`}),
+  'Ainda não há pagamentos registados. Use “+ Registar pagamento”.')}
