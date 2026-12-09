@@ -6,7 +6,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');
 document.addEventListener('submit',e=>{const f=e.target.closest('form[data-f]');if(!f)return;e.preventDefault();const k=f.dataset.f,need=PERM[k]||'edit';
  if(need==='admin'&&!can('admin')||need==='edit'&&!can())return toast('Sem permissão para esta acção.',1);
  const fn=FORMS[k];if(fn)fn(Object.fromEntries(new FormData(f)),f)});
-const SEARCH={qDoc:'doc',qCli:'cli',qArt:'art',qAud:'aud'};
+const SEARCH={qDoc:'doc',qCli:'cli',qArt:'art',qAud:'aud',qMov:'fmQ',qExt:'feQ'};
 document.addEventListener('input',e=>{const t=e.target;
  if(SEARCH[t.id]){F[SEARCH[t.id]]=t.value;const p=t.selectionStart;render();const n=$('#'+t.id);if(n){n.focus();try{n.setSelectionRange(p,p)}catch(x){}}return}
  if(t.dataset.lf&&t.tagName!=='SELECT'){lineInput(t);return}
