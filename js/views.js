@@ -152,7 +152,7 @@ V.utilizadores=()=>{const l=[...db.users].sort((a,b)=>(a.activo-b.activo)||a.nom
 /* ---------- auditoria ---------- */
 let AUD=null;
 V.auditoria=()=>{if(!AUD){sb.from('auditoria').select('*').order('id',{ascending:false}).limit(500).then(({data,error})=>{AUD=error?[]:data;if(error)toast(errMsg(error),1);if(route().r==='auditoria')render()});return head('Auditoria')+'<p class="mut">A carregar…</p>'}
- const q=norm(F.aud),OP={INSERT:'Criou',UPDATE:'Alterou',DELETE:'Apagou'},TBN={documentos:'Documento',clientes:'Cliente',artigos:'Serviço',avencas:'Avença',config:'Definições',perfis:'Utilizador',numeracao:'Numeração'};
+ const q=norm(F.aud),OP={INSERT:'Criou',UPDATE:'Alterou',DELETE:'Apagou'},TBN={documentos:'Documento',clientes:'Cliente',artigos:'Serviço',avencas:'Avença',config:'Definições',perfis:'Utilizador',numeracao:'Numeração',fin_movimentos:'Movimento',fin_contas:'Conta',fin_categorias:'Categoria',fin_obrigacoes:'Obrigação',fin_pessoal:'Pessoa',fin_salarios:'Salário',fin_tarefas:'Regularização'};
  const l=AUD.filter(a=>!q||norm([a.nome,a.tabela,a.resumo,a.operacao].join(' ')).includes(q));
  return head('Auditoria','Últimas 500 alterações, registadas pela própria base de dados.',`<button class="btn g" data-act="audReload">Actualizar</button>`)+
  `<div class="filters"><input id="qAud" type="search" placeholder="Procurar…" value="${esc(F.aud)}"></div>`+

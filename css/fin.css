@@ -1,0 +1,31 @@
+/* ECOAI — módulo Finanças (complementa app.css) */
+.ftabs{display:flex;gap:4px;flex-wrap:wrap;margin:-4px 0 16px;border-bottom:1px solid var(--ln)}
+.ftabs a{padding:9px 13px;font-weight:700;font-size:14px;color:var(--mut);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.ftabs a:hover{color:var(--ink)}.ftabs a.on{color:var(--ink);border-bottom-color:var(--pri)}
+.note.bad{background:var(--redsoft);color:var(--red)}
+.leg.wrap{flex-wrap:wrap;gap:8px 16px}
+.cobar{display:flex;height:16px;border-radius:99px;overflow:hidden;background:var(--soft);margin:6px 0 10px}.cobar i{display:block;height:100%}
+.c-fiscal,.c-proprio{background:var(--grn)}.c-bancario{background:var(--pri)}.c-interno{background:#e0a400}.c-pendente{background:var(--red)}
+.leg i.c-fiscal,.leg i.c-proprio{background:var(--grn)}.leg i.c-bancario{background:var(--pri)}.leg i.c-interno{background:#e0a400}.leg i.c-pendente{background:var(--red)}
+
+/* escolha do documento de suporte */
+.supgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sup{display:grid;gap:3px;align-content:start;border:1.5px solid var(--ln);border-radius:10px;padding:10px 12px;cursor:pointer;font-weight:400;margin:0;background:#fff}
+.sup input{position:absolute;opacity:0;width:1px;height:1px}
+.sup b{font-size:14px}.sup span{font-size:12.5px;color:var(--mut);line-height:1.35}
+.sup.on{border-color:var(--pri);background:var(--prisoft)}.sup:has(input:focus-visible){outline:3px solid #8fc2da}
+.sup:has(input:disabled){cursor:default;opacity:.75}
+.fsub{background:#f7fafb;border:1px solid var(--ln);border-radius:10px;padding:12px 14px}
+.chkrow{display:flex;flex-wrap:wrap;gap:8px 18px}
+
+/* regularização */
+.prog{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;margin:-4px 0 18px}.prog i{display:block;height:100%;background:var(--grn)}
+.diag,.todo{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.diag li{display:flex;gap:12px;align-items:flex-start}.diag li>b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#fff;background:var(--grn)}
+.diag li.bad>b{background:#e0a400;color:#2B3238}.diag li span{display:grid}.diag em{font-style:normal;font-size:13px;color:var(--mut)}
+.todo li{padding:10px 12px;border:1px solid var(--ln);border-radius:10px}.todo li p{margin:6px 0 4px 27px;font-size:14px;color:#3c464d}.todo li p.nt{color:var(--pri2)}
+.todo li .mut{margin-left:27px}.todo li.done{background:#f6faf6}.todo li.done>label b{text-decoration:line-through;color:var(--mut)}
+
+#print .paper+.paper{break-before:page}
+@media screen and (max-width:860px){.supgrid{grid-template-columns:1fr 1fr}}
+@media screen and (max-width:520px){.supgrid{grid-template-columns:1fr}}

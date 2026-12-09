@@ -84,6 +84,51 @@ Quando houver uma versão nova do `schema.sql`, basta corrê-lo de novo no SQL E
 
 ---
 
+---
+
+## Finanças (módulo novo)
+
+Controla **todo o dinheiro da ECOAI**: o que entra, o que sai, em que conta está, com que documento, e o que se deve à Autoridade Tributária e ao INSS. Fica no separador **Finanças**.
+
+| Ecrã | Para quê |
+|---|---|
+| **Resumo** | Dinheiro em cada conta, entradas e saídas do mês, despesas sem documento, impostos em atraso, próximos prazos |
+| **Movimentos** | Todas as entradas, saídas e transferências, com categoria, fornecedor/NUIT, documento de suporte, IVA e fotografia anexada |
+| **Extractos e banco** | Importar o extracto do FNB/BCI (CSV, Excel .xlsx ou texto copiado do PDF) e conciliar linha a linha |
+| **Impostos e INSS** | Calendário de obrigações desde o início de actividade (IVA, INSS, IRPS, retenções, ISPC, Modelo 22, Modelo 20, pagamentos por conta), com estimativa do valor e registo da guia e do pagamento |
+| **Pessoal e salários** | Trabalhadores, folha mensal com INSS 3 % + 4 %, IRPS, pagamento dos salários e recibos de vencimento (só administradores) |
+| **Regularização** | Lista de passos para pôr a empresa em dia (AT, INSS, contabilidade, banco) e diagnóstico automático |
+| **Relatórios** | Entradas e saídas por mês, resultado estimado com IRPC (regime geral) e ISPC lado a lado, despesas sem factura e **pacote mensal para o contabilista** |
+| **Contas e definições** | Contas (FNB, BCI, Caixa, M-Pesa, e-Mola), saldos iniciais, categorias, regime fiscal |
+
+### Documento de suporte de cada despesa
+- **Factura / recibo** — factura, VD, recibo ou guia com NUIT do vendedor. Só estas dão IVA dedutível.
+- **Comprovativo bancário** — comissões, juros, selo: o próprio extracto prova.
+- **Comprovativo interno (CID)** — quando **não há factura possível** (chapa, mercado informal, trabalho ocasional). O sistema numera-o (`CID 2026/0001`), imprime-o em A4 com a declaração de quem recebeu e as assinaturas. Depois de emitido não se altera; anula-se com motivo. Prova o pagamento, mas **não é factura**: não dá IVA e a AT pode não aceitar o custo — por isso o sistema mostra a percentagem de despesas só com CID.
+- **Falta o documento** — fica na lista de pendentes até se juntar o papel.
+
+### Ligações automáticas
+- Cada **recibo (RC)** e **factura-recibo (FR)** emitido entra sozinho como entrada na conta do método de pagamento (Transferência → FNB, M-Pesa → M-Pesa, Numerário → Caixa…). Se o documento for anulado, a entrada também é.
+- Ao importar um extracto, as linhas repetidas são ignoradas e as que correspondem a movimentos já registados ligam-se sozinhas. Uma entrada no banco com o valor de uma factura em aberto sugere logo “Pagamento da FT …”. Comissões e selos registam-se todos de uma vez.
+- **Banco:** o FNB Moçambique não tem API pública, por isso a ligação faz-se pela importação do extracto. Se o FNB disponibilizar o serviço “Host to Host” para empresas, a importação pode ser automatizada mais tarde.
+
+### Instalar
+1. Supabase → **SQL Editor** → cole todo o `supabase/financas.sql` → **Run** (depois do `schema.sql`). Pode voltar a correr sem perder dados.
+2. Confirme em **Storage** que existe o bucket privado `fin-anexos` (o script cria-o; se não conseguir, crie-o à mão como *privado*).
+3. Na app: **Finanças → Contas e definições**: escolha o regime (geral ou ISPC), a data de início de actividade, se há trabalhadores, e os saldos iniciais das contas.
+4. **Impostos e INSS → Gerar calendário** de cada ano desde o início de actividade.
+
+Sem o `financas.sql`, a facturação continua a funcionar e o separador Finanças explica o que falta.
+
+### Regras que a base de dados garante
+- Movimentos sem data futura; categoria tem de ser do tipo certo (entrada/saída).
+- O CID é numerado sem saltos e, depois de emitido, data, valor, conta e quem recebeu ficam fixos.
+- Movimentos criados por recibos só mudam de conta/categoria/notas; corrigem-se anulando o recibo.
+- Só administradores anulam movimentos, mexem nas contas e categorias e vêem pessoal e salários.
+- Tudo fica na auditoria.
+
+> As estimativas de IVA, INSS, ISPC e IRPC são apoio de gestão com as regras de 2026 (Lei 9/2025 do ISPC, Lei 10/2025 do IVA, Decreto 51/2017 do INSS). O valor a declarar é o que o contabilista apurar.
+
 ## Nota legal
 O sistema segue as regras gerais de facturação do Código do IVA (numeração sequencial, NUIT do emitente e do adquirente, discriminação do IVA por taxa, motivo de isenção, inalterabilidade dos documentos emitidos). **Não é um programa certificado pela Autoridade Tributária**: se a ECOAI for obrigada a usar software certificado ou a enviar ficheiros SAF-T à AT, confirme os requisitos com o seu contabilista antes de o usar como sistema oficial. O mapa do IVA é um apoio à declaração, não a substitui.
 
@@ -94,4 +139,6 @@ config.js                            ligação ao Supabase (URL + publishable ke
 logo.svg                             logótipo da ECOAI SOLUTIONS
 vendor/supabase-2.119.1.js           biblioteca do Supabase (incluída, sem depender de CDN)
 supabase/schema.sql                  tabelas, numeração, emissão, recibos, notas, avenças, regras de acesso, auditoria
+supabase/financas.sql                módulo Finanças (contas, movimentos, CID, extractos, impostos, INSS, salários)
+js/fin.js, js/fin-extracto.js, css/fin.css   ecrãs das Finanças
 ```

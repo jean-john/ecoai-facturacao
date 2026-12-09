@@ -29,11 +29,14 @@ async function fetchAll(table,order,asc){let out=[],from=0;const step=1000;
  for(;;){const {data,error}=await sb.from(table).select('*').order(order,{ascending:asc}).range(from,from+step-1);if(error)throw error;out=out.concat(data);if(data.length<step)break;from+=step}
  return out}
 async function loadAll(){
- const ks=Object.keys(TB),res=await Promise.all(ks.map(k=>fetchAll(TB[k][0],TB[k][2][0],TB[k][2][1])));
+ const ks=Object.keys(TB),res=await Promise.all(ks.map(k=>fetchAll(TB[k][0],TB[k][2][0],TB[k][2][1]).catch(e=>{if(OPCIONAL.has(k)&&tabelaEmFalta(e)){OPCIONAL_FALTA.add(k);return[]}throw e})));
  ks.forEach((k,i)=>db[k]=res[i].map(r=>fromRow(k,r)));
  const {data:c,error}=await sb.from('config').select('dados').eq('id',1).maybeSingle();if(error)throw error;
  db.cfg={...blankCfg(),...(c&&c.dados||{})};TODAY=iso(new Date());resetIdx();LAST_SYNC=Date.now()}
 let LAST_SYNC=0;
+// tabelas de módulos opcionais (ex.: Finanças): se o SQL do módulo ainda não foi corrido, a app continua a funcionar
+const OPCIONAL=new Set(),OPCIONAL_FALTA=new Set();
+const tabelaEmFalta=e=>/PGRST205|42P01|does not exist|Could not find the table/i.test(String(e&&(e.code||'')+' '+(e.message||'')));
 
 const errMsg=e=>{const m=String(e&&(e.message||e.error_description||e.msg)||e),code=String(e&&e.code||'');
  if(code==='weak_password'||/weak|easy to guess|pwned|leaked/i.test(m))return'O Supabase recusou esta palavra-passe por ser fraca ou já ter aparecido em fugas de dados. Escolha outra, mais longa e única. ('+m+')';

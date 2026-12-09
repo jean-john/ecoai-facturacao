@@ -1,6 +1,6 @@
 "use strict";
 /* ---------- navegação ---------- */
-const NAV=[['painel','Painel'],['documentos','Documentos'],['clientes','Clientes'],['servicos','Serviços'],['avencas','Avenças'],['relatorios','Relatórios']];
+const NAV=[['painel','Painel'],['documentos','Documentos'],['clientes','Clientes'],['servicos','Serviços'],['avencas','Avenças'],['financas','Finanças'],['relatorios','Relatórios']];
 const MORE=[['utilizadores','Utilizadores','admin'],['auditoria','Auditoria','admin'],['definicoes','Definições','admin']];
 const HIDDEN=[['doc'],['novo','','edit'],['editar','','edit'],['cliente'],['conta','A minha conta']];
 const ALLR=[...NAV,...MORE,...HIDDEN];
