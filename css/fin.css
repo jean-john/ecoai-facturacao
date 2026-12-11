@@ -30,3 +30,5 @@
 @media screen and (max-width:860px){.supgrid{grid-template-columns:1fr 1fr}}
 @media screen and (max-width:520px){.supgrid{grid-template-columns:1fr}}
 .sai i.s0{background:var(--grn)}.sai .leg i.s0{background:var(--grn)}
+.sigbox{border:1px dashed var(--ln);border-radius:10px;min-height:90px;display:grid;place-items:center;padding:12px;background:repeating-conic-gradient(#f4f6f7 0 25%,#fff 0 50%) 0 0/16px 16px}
+.sigbox img{max-height:80px;max-width:100%}

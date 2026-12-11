@@ -118,7 +118,7 @@ const FORMS={
  cfg:v=>{const bancos=[0,1,2,3].map(i=>({banco:v['b_banco_'+i].trim(),titular:v['b_titular_'+i].trim(),conta:v['b_conta_'+i].trim(),nib:v['b_nib_'+i].trim()})).filter(b=>b.banco||b.conta);
   const dados={...db.cfg,nome:v.nome.trim(),nuit:v.nuit.trim(),nuel:v.nuel.trim(),morada:v.morada.trim(),cidade:v.cidade.trim(),tel:v.tel.trim(),email:v.email.trim(),site:v.site.trim(),responsavel:v.responsavel.trim(),
    bancos,ivaPadrao:+v.ivaPadrao,validadeDias:+v.validadeDias||30,prazoDias:+v.prazoDias||0,termosCT:v.termosCT,termosPF:v.termosPF,termosFT:v.termosFT,rodape:v.rodape.trim(),sessaoMin:Math.max(5,+v.sessaoMin||30),
-   cambios:{USD:+v.cb_USD||0,EUR:+v.cb_EUR||0,ZAR:+v.cb_ZAR||0}};
+   cambios:{USD:+v.cb_USD||0,EUR:+v.cb_EUR||0,ZAR:+v.cb_ZAR||0},assinaturaTipos:[...Object.keys(TIPOS),'FIN'].filter(k=>v['sig_'+k])};
   run(async()=>{const {error}=await sb.from('config').update({dados}).eq('id',1);if(error)throw error;db.cfg=dados},'Definições guardadas.')},
  num:v=>{closeModal();run(async()=>{await rpc('definir_numeracao',{p_tipo:v.tipo,p_ano:+ano(),p_ultimo:+v.ultimo});await refetchTable('num')},'Numeração actualizada.')},
  perfil:v=>run(async()=>{const r=await upd('users',ME.id,{nome:v.nome.trim()});ME=r},'Nome guardado.'),

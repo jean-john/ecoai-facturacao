@@ -213,7 +213,7 @@ function cidPaper(m){const c=fcat(m.categoriaId),cc=fconta(m.contaId),mo=cc?cc.m
  <p class="p-ext"><b>Valor por extenso:</b> ${esc(extenso(m.valor,mo))}.</p>
  <p class="p-rc">Eu, <b>${esc(m.cidNome)}</b>${m.cidBi?`, portador(a) do BI n.º ${esc(m.cidBi)}`:''}, declaro que recebi de <b>${esc(db.cfg.nome)}</b> a quantia de <b>${money(m.valor,mo)}</b> (${esc(extenso(m.valor,mo).toLowerCase())}) pelo motivo acima descrito, e que não me é possível emitir factura.</p>
  <div class="p-ass" style="margin-top:18mm"><div><span></span>Recebi (assinatura de quem recebeu)</div><div><span></span>Pagou (pela ${esc(db.cfg.nome)})</div></div>
- <div class="p-ass" style="margin-top:16mm"><div><span></span>Aprovou (administrador)</div><div><span></span>Data</div></div>
+ <div class="p-ass" style="margin-top:16mm"><div>${an?'':assinaturaImg('FIN')}<span></span>Aprovou (administrador)</div><div><span></span>Data</div></div>
  ${an?`<p class="p-notas red"><b>Anulado</b> em ${fdt(m.anuladoEm)}: ${esc(m.motivoAnulacao)}</p>`:''}
  <footer class="p-foot"><span>Documento interno de controlo de despesas. Não é factura nem dá direito a dedução de IVA.</span><span>${esc(m.cidNumero||'')}</span></footer></article>`}
 function cidPrint(id){const m=db.fmov.find(x=>x.id===id);if(m&&m.cidNumero)printHtml(cidPaper(m),m.cidNumero.replace('/','-'))}
@@ -330,7 +330,7 @@ function recibosVencimento(mes,lista){const f=lista||folha(mes);if(!f.length)ret
  <section class="p-cli"><div><h4>Trabalhador</h4><b>${esc(p.nome||'')}</b>${p.cargo?`<span>${esc(p.cargo)}</span>`:''}${p.bi?`<span>BI ${esc(p.bi)}</span>`:''}</div><div><h4>Identificação</h4><span>NUIT ${esc(p.nuit||'—')}</span><span>INSS ${esc(p.inssNumero||'—')}</span></div></section>
  <table class="p-lin"><thead><tr><th>Descrição</th><th class="n">Abonos</th><th class="n">Descontos</th></tr></thead><tbody><tr><td>Remuneração</td><td class="n">${num(s.bruto)}</td><td></td></tr><tr><td>INSS (3 %)</td><td></td><td class="n">${num(s.inssTrab)}</td></tr><tr><td>IRPS</td><td></td><td class="n">${num(s.irps)}</td></tr>${s.outrosDesc?`<tr><td>Outros descontos</td><td></td><td class="n">${num(s.outrosDesc)}</td></tr>`:''}</tbody></table>
  <div class="paper-tot p-tot"><table><tr class="big"><td>Líquido a receber</td><td>${mt(s.liquido)}</td></tr></table></div><p class="p-ext"><b>Por extenso:</b> ${esc(extenso(s.liquido))}.</p>
- <div class="p-ass"><div><span></span>O trabalhador</div><div><span></span>Pela ${esc(db.cfg.nome)}</div></div><footer class="p-foot"><span>Contribuição da entidade empregadora para o INSS (4 %): ${mt(s.inssEmp)}</span><span>${mlong(s.mes)}</span></footer></article>`}).join(''),'Recibos '+mes)}
+ <div class="p-ass"><div><span></span>O trabalhador</div><div>${assinaturaImg('FIN')}<span></span>Pela ${esc(db.cfg.nome)}</div></div><footer class="p-foot"><span>Contribuição da entidade empregadora para o INSS (4 %): ${mt(s.inssEmp)}</span><span>${mlong(s.mes)}</span></footer></article>`}).join(''),'Recibos '+mes)}
 
 /* ---------- regularização ---------- */
 FV.regularizar=()=>{const l=[...db.ftar].sort((a,b)=>a.ordem-b.ordem),g=[...new Set(l.map(t=>t.grupo))],feitos=l.filter(t=>t.feito).length,fc=finCfg();
@@ -520,7 +520,7 @@ function opPaper(m){const c=fcat(m.categoriaId),cc=fconta(m.contaId),mo=cc?cc.mo
  <div class="p-tot"><table>${m.iva?`<tr><td>dos quais IVA</td><td>${money(m.iva,mo)}</td></tr>`:''}<tr class="big"><td>Total pago</td><td>${money(m.valor,mo)}</td></tr></table></div>
  <p class="p-ext"><b>Valor por extenso:</b> ${esc(extenso(m.valor,mo))}.</p>
  <p class="p-rc">A <b>${esc(db.cfg.nome)}</b> pagou a <b>${esc(benef)}</b> a quantia de <b>${money(m.valor,mo)}</b> (${esc(extenso(m.valor,mo).toLowerCase())}), por ${esc(cc?(cc.tipo==='Caixa'?'numerário (caixa)':cc.tipo==='Carteira móvel'?cc.nome:'transferência/débito na conta '+cc.nome):'—')}, referente ao descrito acima.</p>
- <div class="p-ass" style="margin-top:16mm"><div><span></span>Autorizou (administrador)</div><div><span></span>Pagou</div></div>
+ <div class="p-ass" style="margin-top:16mm"><div>${an?'':assinaturaImg('FIN')}<span></span>Autorizou (administrador)</div><div><span></span>Pagou</div></div>
  <div class="p-ass" style="margin-top:14mm"><div><span></span>Recebi (beneficiário${m.entidade&&!m.cidNome?' — quando pago em mão':''})</div><div><span></span>Data</div></div>
  ${an?`<p class="p-notas red"><b>Anulado</b> em ${fdt(m.anuladoEm)}: ${esc(m.motivoAnulacao)}</p>`:''}
  <footer class="p-foot"><span>Documento interno de pagamento. Não substitui a factura do fornecedor; guarde-a em anexo.</span><span>${esc(m.opNumero||'')}</span></footer></article>`}
@@ -547,3 +547,17 @@ function docSaidas(){const q=norm(F.doc);
   <td>${m.estado==='anulado'?'<span class="tag red">Anulado</span>':supTag(m)}${m.docNumero&&!m.cidNumero?`<div class="mut sm">${esc(m.docNumero)}</div>`:''}${m.anexos&&m.anexos.length?`<div class="sm">📎 ${m.anexos.length}</div>`:''}</td><td class="n"><b>${money(m.valor,cc?cc.moeda:'MZN')}</b></td>
   <td class="n"><div class="acts" style="justify-content:flex-end">${m.estado==='activo'?`<button class="btn sm ${m.opNumero?'g':''}" data-act="opEmitir" data-id="${m.id}">${m.opNumero?'Imprimir OP':'Emitir OP'}</button>`:''}${m.cidNumero?`<button class="btn g sm" data-act="cidPrint" data-id="${m.id}">CID</button>`:''}${s?`<button class="btn g sm" data-act="rvPrint" data-id="${m.id}">Recibo</button>`:''}<button class="btn g sm" data-act="fmVer" data-id="${m.id}">Abrir</button></div></td></tr>`}),
   'Ainda não há pagamentos registados. Use “+ Registar pagamento”.')}
+
+/* ---------- assinatura electrónica: carregar, limpar o fundo, guardar ---------- */
+async function limparAssinatura(file){if(file.size>3*1024*1024)throw new Error('A imagem tem mais de 3 MB.');
+ const bm=await createImageBitmap(file),k=Math.min(1,900/bm.width),w=Math.round(bm.width*k),h=Math.round(bm.height*k),c=document.createElement('canvas');c.width=w;c.height=h;
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(bm,0,0,w,h);const im=x.getImageData(0,0,w,h),p=im.data;let x0=w,y0=h,x1=-1,y1=-1;
+ for(let i=0;i<p.length;i+=4){const dark=255-(p[i]+p[i+1]+p[i+2])/3,a=dark>18?Math.min(255,dark*1.15):0;p[i]=26;p[i+1]=32;p[i+2]=44;p[i+3]=a;
+  if(a){const px=(i/4)%w,py=Math.floor(i/4/w);if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}}
+ if(x1<0)throw new Error('Não encontrei a assinatura na imagem. Use uma fotografia com fundo branco e tinta escura.');
+ x.clearRect(0,0,w,h);x.putImageData(im,0,0);const pad=4,cw=Math.min(w,x1-x0+1+pad*2),ch=Math.min(h,y1-y0+1+pad*2),o=document.createElement('canvas');o.width=cw;o.height=ch;
+ o.getContext('2d').drawImage(c,Math.max(0,x0-pad),Math.max(0,y0-pad),cw,ch,0,0,cw,ch);return o.toDataURL('image/png')}
+async function guardarCfg(patch){const dados={...db.cfg,...patch};const {error}=await sb.from('config').update({dados}).eq('id',1);if(error)throw error;db.cfg=dados}
+document.addEventListener('change',e=>{if(e.target.id!=='sigFile')return;const f=e.target.files[0];if(!f)return;if(!can('admin'))return toast('Só um administrador muda a assinatura.',1);
+ run(async()=>{const url=await limparAssinatura(f);await guardarCfg({assinatura:url})},'Assinatura guardada. Já aparece nos documentos emitidos.')});
+ACT.sigDel=()=>confirmBox('Remover assinatura','Os documentos voltam a sair com a linha em branco para assinar à mão.','Remover',()=>{closeModal();run(async()=>{await guardarCfg({assinatura:''})},'Assinatura removida.')},1);
