@@ -55,10 +55,13 @@ function paper(d){
  ${d.notas?`<div class="p-notas"><h4>Observações</h4><p>${nl2br(d.notas)}</p></div>`:''}
  ${d.termos?`<div class="p-notas"><h4>Condições</h4><p>${nl2br(d.termos)}</p></div>`:''}
  ${showBank?bancosHtml():''}
- <div class="p-ass"><div><span></span>${esc(db.cfg.responsavel||db.cfg.nome)}</div><div><span></span>${d.tipo==='RC'||d.tipo==='FR'?'O cliente':'Recebi / Aceito'}</div></div>
+ <div class="p-ass"><div>${d.estado==="emitido"?assinaturaImg(d.tipo):""}<span></span>${esc(db.cfg.responsavel||db.cfg.nome)}</div><div><span></span>${d.tipo==='RC'||d.tipo==='FR'?'O cliente':'Recebi / Aceito'}</div></div>
  <footer class="p-foot"><span>${esc(db.cfg.rodape||'')}</span><span>Processado por computador · ${esc(d.numero||'rascunho')}${d.emitidoEm?' · emitido em '+fdt(d.emitidoEm):''}</span></footer>
  </article>`}
 
+// assinatura electrónica de quem assina (guardada nas Definições, só visível a utilizadores com sessão)
+const assinaturaOn=tipo=>{const c=db.cfg||{};if(!c.assinatura||!/^data:image\/(png|jpeg|webp);base64,/.test(c.assinatura))return false;const t=c.assinaturaTipos;return !Array.isArray(t)||t.includes(tipo)};
+const assinaturaImg=tipo=>assinaturaOn(tipo)?`<img class="p-sig" src="${db.cfg.assinatura}" alt="Assinatura">`:'';
 function printDoc(d){printHtml(paper(d),(d.numero||'Rascunho').replace(/[ /]/g,'-')+' '+cliNome(d))}
 
 /* ---------- partilhar ---------- */

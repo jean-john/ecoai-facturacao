@@ -175,6 +175,8 @@ i.s0{background:var(--pri)}i.s1{background:var(--grn)}
 .p-rc{font-size:10.5pt;line-height:1.6;margin:2mm 0 5mm}
 .p-refs p{margin:1mm 0}.p-notas{margin-top:4mm}.p-notas p{margin:0;font-size:8.8pt;color:#3c464d}
 .p-bancos{margin-top:5mm;padding:3mm 4mm;border:.8pt solid #dde4e8;border-radius:2mm}.p-bancos table{width:100%;border-collapse:collapse;font-size:8.6pt;margin-top:1mm}.p-bancos td{padding:.8mm 2mm .8mm 0;border:0}.p-bancos p{margin:1.2mm 0 0;font-size:8pt;color:#66727b}
+.p-sig{display:block;height:14mm;max-width:60mm;margin:0 auto -2.5mm;object-fit:contain;object-position:center bottom}
+.p-ass{align-items:end}
 .p-ass{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:10mm;font-size:8.6pt;text-align:center;color:#4a555d}.p-ass span{display:block;border-top:.7pt solid #2B3238;margin-bottom:1.5mm}
 .p-foot{position:absolute;left:14mm;right:14mm;bottom:9mm;display:flex;justify-content:space-between;gap:6mm;font-size:7.6pt;color:#66727b;border-top:.5pt solid #dde4e8;padding-top:2mm}
 .p-water{position:absolute;inset:0;display:grid;place-items:center;font:700 70pt var(--fh);color:rgb(28 101 133 / .07);transform:rotate(-28deg);pointer-events:none;letter-spacing:.06em}.p-water.red{color:rgb(179 38 30 / .12)}
